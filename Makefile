@@ -29,6 +29,8 @@ $(TARGET): $(SOURCES) $(wildcard source/*.h)
 test:
 	$(CLANG) -Wall -Wextra -g -fsanitize=address,undefined -o t7patch_test tests/t7patch_test.c source/t7patch.c
 	./t7patch_test
+	$(CLANG) -Wall -g -fsanitize=address,undefined -o steam_test tests/steam_test.c source/steam.c
+	./steam_test
 
 # assembled in a temporary folder, because codesign rejects the attributes that synced folders add
 app: $(TARGET)
@@ -46,4 +48,4 @@ app: $(TARGET)
 	rm -rf -- $$stage
 
 clean:
-	rm -rf -- $(TARGET) T7Patch.zip t7patch_test t7patch_test.dSYM
+	rm -rf -- $(TARGET) T7Patch.zip t7patch_test t7patch_test.dSYM steam_test steam_test.dSYM

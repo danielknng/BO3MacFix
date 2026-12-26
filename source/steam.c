@@ -11,15 +11,20 @@ static const char *originalName = NULL;
 
 static ISteamFriends isteamfriends;
 static ISteamApps isteamapps;
+static bool savedVtables = false;
 
 void init_steam_context(CSteamAPIContext *context) {
     ctx = context;
+    // keep track of our original vtables since we're overwriting the ones in the context,
+    // only the first time because a later call would save our own hooks
+    if (!savedVtables) {
+        memcpy(&isteamfriends, *ctx->m_pSteamFriends, sizeof(ISteamFriends));
+        memcpy(&isteamapps, *ctx->m_pSteamApps, sizeof(ISteamApps));
+        savedVtables = true;
+    }
     // keep note of our steamid and original name
     myId = (*ctx->m_pSteamUser)->GetSteamID(ctx->m_pSteamUser);
-    originalName = (*ctx->m_pSteamFriends)->GetPersonaName(ctx->m_pSteamFriends);
-    // keep track of our original vtables since we're overwriting the ones in the context
-    memcpy(&isteamfriends, *ctx->m_pSteamFriends, sizeof(ISteamFriends));
-    memcpy(&isteamapps, *ctx->m_pSteamApps, sizeof(ISteamApps));
+    originalName = isteamfriends.GetPersonaName(ctx->m_pSteamFriends);
 }
 
 CSteamID steam_id() { return myId; }
