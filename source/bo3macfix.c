@@ -24,6 +24,7 @@
 #include "utilities.h"
 #include "offsets.h"
 #include "steam.h"
+#include "t7patch.h"
 
 #include "versioninfo.h"
 
@@ -179,31 +180,25 @@ install_hook_name(Live_SystemInfo, bool, int controllerIndex, int info, char *ou
     return r;
 }
 
-// Rejects instant messages from users who aren't friends if friends only is enabled.
+// Under friends only, P2P traffic and instant messages are limited to friends and ourselves.
+static bool is_peer_allowed(uint64_t id) {
+    return !friends_only || (id != 0 && (id == steam_id().id || steam_friends_with_user(id)));
+}
+
+// Rejects malformed instant messages, and under friends only those of users who aren't friends.
+// Guests and gameservers have no user SteamID, so they can't be friends and are let through.
 install_hook_name(dwInstantDispatchMessage, bool, uint64_t userId, int controllerIndex, uint8_t *data, int datalen) {
-    if (friends_only) {
-        if (!steam_friends_with_user(userId) && // user isn't a friend
-            userId != steam_id().id && // user isn't ourselves
-            (userId >> 32) == 0x01100001) { // user is a steamid, not a guest or gameserver
+    if ((userId >> 32) == 0x01100001 && !is_peer_allowed(userId)) {
 #ifdef MACFIX_DEBUG
-            printf("Rejecting instant message from %016llx due to friendsonly\n", userId);
+        printf("Rejecting instant message from %016llx due to friendsonly\n", userId);
 #endif
-            return true;
-        }
+        return true;
     }
-    if (datalen >= 2) {
-        if (data[0] != 0x31) {
+    if (t7_drop_message(data, datalen)) {
 #ifdef MACFIX_DEBUG
-            printf("Rejecting instant message from %016llx since it's invalid (1)\n", userId);
+        printf("Rejecting instant message from %016llx since it's invalid\n", userId);
 #endif
-            return true;
-        }
-        if (data[1] == 0x65 || data[1] == 0x6D) {
-#ifdef MACFIX_DEBUG
-            printf("Rejecting instant message from %016llx since it's invalid (2)\n", userId);
-#endif
-            return true;
-        }
+        return true;
     }
 #ifdef MACFIX_DEBUG
     printf("Dispatching instant message from %016llx\n", userId);
@@ -508,6 +503,60 @@ const char *ISteamFriends_GetPersonaName(void *interface) {
     return steam_name();
 }
 
+// slots of the ISteamNetworking vtable, in the order of the Steamworks SDK header
+enum {
+    STEAMNET_SendP2PPacket = 0,
+    STEAMNET_ReadP2PPacket = 2,
+    STEAMNET_AcceptP2PSessionWithUser = 3,
+};
+
+static bool (*orig_SendP2PPacket)(void *, uint64_t, const void *, uint32_t, int, int);
+static bool (*orig_ReadP2PPacket)(void *, void *, uint32_t, uint32_t *, uint64_t *, int);
+static bool (*orig_AcceptP2PSessionWithUser)(void *, uint64_t);
+
+static bool ISteamNetworking_SendP2PPacket(void *net, uint64_t id, const void *data, uint32_t size, int type, int channel) {
+    return is_peer_allowed(id) && orig_SendP2PPacket(net, id, data, size, type, channel);
+}
+
+static bool ISteamNetworking_AcceptP2PSessionWithUser(void *net, uint64_t id) {
+    return is_peer_allowed(id) && orig_AcceptP2PSessionWithUser(net, id);
+}
+
+static bool ISteamNetworking_ReadP2PPacket(void *net, void *dest, uint32_t dest_size, uint32_t *size, uint64_t *remote, int channel) {
+    if (!orig_ReadP2PPacket(net, dest, dest_size, size, remote, channel))
+        return false;
+    if (size == NULL || *size > dest_size || (*size != 0 && dest == NULL))
+        return false;
+    uint64_t sender = remote != NULL ? *remote : 0;
+    t7_verdict verdict = t7_check_packet(dest, *size);
+    if (verdict == T7_PACKET_PASS || (verdict == T7_PACKET_PASS_IF_TRUSTED && is_peer_allowed(sender)))
+        return true;
+#ifdef MACFIX_DEBUG
+    printf("Rejecting P2P packet from %016llx\n", sender);
+#endif
+    return false;
+}
+
+// remembers the original only the first time, so a second call doesn't chain the hook onto itself
+static void hook_vtable_slot(void **slot, void *replacement, void **original) {
+    if (*slot == replacement)
+        return;
+    *original = *slot;
+    replace_vtable_entry(slot, replacement);
+}
+
+static void install_p2p_hooks(void *networking) {
+    if (networking == NULL) {
+        printf("no ISteamNetworking, P2P packets are not filtered\n");
+        return;
+    }
+    void **vtable = *(void ***)networking;
+    hook_vtable_slot(&vtable[STEAMNET_SendP2PPacket], ISteamNetworking_SendP2PPacket, (void **)&orig_SendP2PPacket);
+    hook_vtable_slot(&vtable[STEAMNET_ReadP2PPacket], ISteamNetworking_ReadP2PPacket, (void **)&orig_ReadP2PPacket);
+    hook_vtable_slot(&vtable[STEAMNET_AcceptP2PSessionWithUser], ISteamNetworking_AcceptP2PSessionWithUser, (void **)&orig_AcceptP2PSessionWithUser);
+    printf("filtering Steam P2P packets\n");
+}
+
 install_hook_name(CSteamAPIContext_Init, bool, CSteamAPIContext *ctx) {
     bool r = orig_CSteamAPIContext_Init(ctx);
     if (r == true) {
@@ -515,6 +564,7 @@ install_hook_name(CSteamAPIContext_Init, bool, CSteamAPIContext *ctx) {
         // populate our caches
         steam_friends_refresh_cache();
         steam_dlc_refresh_cache();
+        install_p2p_hooks(ctx->m_pSteamNetworking);
         // replace ISteamApps DLC to use cached versions
         replace_vtable_entry(&(*ctx->m_pSteamApps)->BIsSubscribedApp, ISteamApps_BIsSubscribedApp);
         replace_vtable_entry(&(*ctx->m_pSteamApps)->BIsDlcInstalled, ISteamApps_BIsDlcInstalled);
