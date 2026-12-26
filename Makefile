@@ -23,7 +23,7 @@ SOURCES = source/bo3macfix.c source/bo3macnative.m source/utilities.c source/ste
 
 all: $(TARGET)
 
-$(TARGET): $(SOURCES)
+$(TARGET): $(SOURCES) $(wildcard source/*.h)
 	$(CC) $(CFLAGS) $(FRAMEWORKS) $(DEFINES) $(LDFLAGS) -o $@ $(SOURCES)
 
 test:

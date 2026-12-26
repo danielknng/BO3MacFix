@@ -57,13 +57,14 @@ static BOOL isGameRunning(void) {
     return NO;
 }
 
+// written last, so that an interrupted installation is repeated
+static NSString *installMarker(NSString *game) {
+    return [game stringByAppendingPathComponent:@"BO3MacFix/t7patch-files.sha256"];
+}
+
 static BOOL hasGameFiles(NSString *game) {
-    for (NSString *zone in @[@"core_patch.ff", @"mp_patch.ff", @"zm_patch.ff"]) {
-        NSString *path = [game stringByAppendingFormat:@"/BO3MacFix/zone/%@", zone];
-        if (![NSFileManager.defaultManager fileExistsAtPath:path])
-            return NO;
-    }
-    return YES;
+    NSString *installed = [NSString stringWithContentsOfFile:installMarker(game) encoding:NSUTF8StringEncoding error:nil];
+    return [installed isEqualToString:kFilesSHA256];
 }
 
 static BOOL run(NSString *tool, NSArray<NSString *> *arguments) {
@@ -83,7 +84,8 @@ static NSString *installGameFiles(NSURL *archive, NSString *game) {
     [NSFileManager.defaultManager createDirectoryAtPath:unpacked withIntermediateDirectories:YES attributes:nil error:nil];
     BOOL copied = run(@"/usr/bin/tar", @[@"-xzf", archive.path, @"-C", unpacked])
         && run(@"/usr/bin/ditto", @[[unpacked stringByAppendingPathComponent:@"BO3MacFix"],
-                                    [game stringByAppendingPathComponent:@"BO3MacFix"]]);
+                                    [game stringByAppendingPathComponent:@"BO3MacFix"]])
+        && [kFilesSHA256 writeToFile:installMarker(game) atomically:YES encoding:NSUTF8StringEncoding error:nil];
     [NSFileManager.defaultManager removeItemAtPath:unpacked error:nil];
     return copied ? nil : @"The game files could not be copied into the game folder.";
 }
@@ -152,9 +154,15 @@ static NSString *copyLibrary(NSString *game) {
     return YES;
 }
 
+// the settings are checked once, so they must not change until the game has quit
+- (void)setBusy:(BOOL)busy {
+    for (NSControl *control in @[_password, _name, _friendsOnly, _play])
+        control.enabled = !busy;
+}
+
 - (void)finish:(NSString *)message {
     _status.stringValue = message;
-    _play.enabled = YES;
+    [self setBusy:NO];
 }
 
 - (void)saveSettings {
@@ -169,7 +177,7 @@ static NSString *copyLibrary(NSString *game) {
     if (game == nil)
         return @"Black Ops III was not found. Install it through Steam.";
     if ([_name.stringValue lengthOfBytesUsingEncoding:NSUTF8StringEncoding] > 15)
-        return @"The player name can be at most 15 characters.";
+        return @"The player name is too long: at most 15 characters, fewer with umlauts or emoji.";
     if (isGameRunning())
         return @"The game is already running. Quit it first.";
     if ([NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.valvesoftware.steam"].count == 0)
@@ -189,26 +197,28 @@ static NSString *copyLibrary(NSString *game) {
         [self finish:obstacle];
         return;
     }
-    _play.enabled = NO;
+    [self setBusy:YES];
     if (hasGameFiles(game))
         [self startGame:game];
     else
         [self downloadGameFilesThenStart:game];
 }
 
+// Must finish before returning from the completion handler, which deletes the downloaded file afterwards.
+static NSString *installDownload(NSURL *file, NSURLResponse *response, NSString *game) {
+    if (file == nil)
+        return @"The download failed. Check your connection.";
+    NSInteger code = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
+    if (code != 200)
+        return [NSString stringWithFormat:@"The download failed with HTTP status %ld.", (long)code];
+    return installGameFiles(file, game);
+}
+
 - (void)downloadGameFilesThenStart:(NSString *)game {
     _status.stringValue = @"Downloading the game files (85 MB), only needed once...";
     [[NSURLSession.sharedSession downloadTaskWithURL:[NSURL URLWithString:kFilesURL]
                                    completionHandler:^(NSURL *file, NSURLResponse *response, NSError *error) {
-        // the downloaded file is deleted as soon as this block returns
-        NSInteger code = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
-        NSString *failure = nil;
-        if (file == nil)
-            failure = @"The download failed. Check your connection.";
-        else if (code != 200)
-            failure = [NSString stringWithFormat:@"The download failed with HTTP status %ld.", (long)code];
-        else
-            failure = installGameFiles(file, game);
+        NSString *failure = installDownload(file, response, game);
         dispatch_async(dispatch_get_main_queue(), ^{
             if (failure != nil)
                 [self finish:failure];
@@ -241,7 +251,10 @@ static NSString *copyLibrary(NSString *game) {
     task.standardOutput = NSFileHandle.fileHandleWithNullDevice;
     task.standardError = NSFileHandle.fileHandleWithNullDevice;
     task.terminationHandler = ^(NSTask *ended) {
-        dispatch_async(dispatch_get_main_queue(), ^{ [self finish:@"The game has quit."]; });
+        BOOL clean = ended.terminationReason == NSTaskTerminationReasonExit && ended.terminationStatus == 0;
+        NSString *message = clean ? @"The game has quit."
+            : [NSString stringWithFormat:@"The game stopped with an error (%d).", ended.terminationStatus];
+        dispatch_async(dispatch_get_main_queue(), ^{ [self finish:message]; });
     };
     NSError *error = nil;
     if (![task launchAndReturnError:&error]) {

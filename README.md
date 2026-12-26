@@ -42,7 +42,12 @@ minutes while macOS scans the game.
 
 The protection is only active when the game is started with **Play**. Starting it from Steam runs it as before.
 
-**Remove:** delete the app and the `BO3MacFix` folder in the game folder.
+**Remove:** delete the app and the `BO3MacFix` folder in the game folder, which also holds converted Workshop maps.
+If you installed the original BO3MacFix with `Install_BO3MacFix`, run its Uninstall option first, otherwise the game
+no longer starts from Steam.
+
+The game files are the unchanged archive of
+[BO3MacFix 1.2-beta3](https://github.com/InvoxiPlayGames/BO3MacFix/releases/tag/1.2-beta3) by InvoxiPlayGames and serious.
 
 To build the app yourself, run `make app` with the Xcode command line tools installed.
 
