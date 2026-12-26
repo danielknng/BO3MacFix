@@ -16,6 +16,17 @@ by Emma / InvoxiPlayGames and Anthony / serious.
 - [Alyssa / alltheamps](https://github.com/shiversoftdev) - guidance, help, t7patch and the cod2map64 patch DLL.
 - [The Dobby project](https://github.com/jmpews/Dobby) - code hooking on macOS. (used under the MIT license)
 
+## Installing this fork
+
+This fork adds [protections from T7Patch](#protections-from-t7patch). It is experimental.
+
+1. Download and extract [BO3MacFix 1.2-beta3](https://github.com/InvoxiPlayGames/BO3MacFix/releases/tag/1.2-beta3).
+2. Replace `BO3MacFix.dylib` in the extracted folder with the one from [this fork's release](https://github.com/danielknng/BO3MacFix/releases).
+3. Follow the [install guide](https://github.com/InvoxiPlayGames/BO3MacFix/wiki/Installing-BO3MacFix) from there. On current macOS, a blocked `Install_BO3MacFix` is allowed in System Settings, Privacy & Security.
+
+For a network password, add `--password yourword` to the game's launch options in Steam. Add `--friendsonly` to
+limit connections to Steam friends.
+
 ## What does it do? (Nerd stuff)
 
 ### Custom Maps
