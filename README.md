@@ -81,5 +81,7 @@ two, along with using updated scripts and assets from the Windows version.
 
 Based on [T7Patch](https://github.com/Scroptss/T7Patch-src), which continues [shiversoftdev's t7patch](https://github.com/shiversoftdev/t7patch):
 
-* Steam P2P packets which run commands or request to join are dropped, as are badly sized instant messages.
+* BO3MacFix itself already drops instant messages which run commands, and with `--friendsonly` those from strangers.
+* This fork also drops badly sized instant messages, and Steam P2P packets which run commands or request to join.
+  Whether the packet filter stops anything the instant message hook misses is not proven.
 * With `--friendsonly`, P2P sessions and info requests are limited to Steam friends.
