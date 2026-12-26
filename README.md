@@ -1,5 +1,8 @@
 # BO3MacFix
 
+**This fork adds an app and protections from T7Patch, see [Installing this fork](#installing-this-fork-t7patch-for-mac).
+The install guide and FAQ below are for the original BO3MacFix.**
+
 Fixes Black Ops 3 on Mac so custom maps from the Steam Workshop can be played and online matches can be played
 with people running the Windows version of the game.
 
@@ -16,16 +19,37 @@ by Emma / InvoxiPlayGames and Anthony / serious.
 - [Alyssa / alltheamps](https://github.com/shiversoftdev) - guidance, help, t7patch and the cod2map64 patch DLL.
 - [The Dobby project](https://github.com/jmpews/Dobby) - code hooking on macOS. (used under the MIT license)
 
-## Installing this fork
+## Installing this fork: T7Patch for Mac
 
-This fork adds [protections from T7Patch](#protections-from-t7patch). It is experimental.
+This fork is BO3MacFix with [protections from T7Patch](#protections-from-t7patch) and a small app to start the game.
+It is experimental and not an official BO3MacFix release. Report problems with it
+[here](https://github.com/danielknng/BO3MacFix/issues), not to BO3MacFix.
 
-1. Download and extract [BO3MacFix 1.2-beta3](https://github.com/InvoxiPlayGames/BO3MacFix/releases/tag/1.2-beta3).
-2. Replace `BO3MacFix.dylib` in the extracted folder with the one from [this fork's release](https://github.com/danielknng/BO3MacFix/releases).
-3. Follow the [install guide](https://github.com/InvoxiPlayGames/BO3MacFix/wiki/Installing-BO3MacFix) from there. On current macOS, a blocked `Install_BO3MacFix` is allowed in System Settings, Privacy & Security.
+You need Black Ops III installed through Steam and, on Apple silicon, Rosetta.
 
-For a network password, add `--password yourword` to the game's launch options in Steam. Add `--friendsonly` to
-limit connections to Steam friends.
+1. Download `T7Patch.zip` from the [latest release](https://github.com/danielknng/BO3MacFix/releases/latest) and open it.
+2. Move `T7Patch.app` to Applications and open it. macOS blocks it the first time, because it is not notarised:
+   open System Settings, Privacy & Security, click **Open Anyway**, then open it again.
+3. Start Steam and sign in.
+4. In the app, enter a network password and player name if you want them, and press **Play**.
+
+The first Play downloads the BO3MacFix game files (85 MB) into the game folder. The first game start can take a few
+minutes while macOS scans the game.
+
+* **Network password:** everyone in a lobby needs the same one, also Windows players using T7Patch.
+* **Player name:** at most 15 characters, empty for your Steam name.
+* **Friends only:** limits connections to Steam friends.
+
+The protection is only active when the game is started with **Play**. Starting it from Steam runs it as before.
+
+**Remove:** delete the app and the `BO3MacFix` folder in the game folder, which also holds converted Workshop maps.
+If you installed the original BO3MacFix with `Install_BO3MacFix`, run its Uninstall option first, otherwise the game
+no longer starts from Steam.
+
+The game files are the unchanged archive of
+[BO3MacFix 1.2-beta3](https://github.com/InvoxiPlayGames/BO3MacFix/releases/tag/1.2-beta3) by InvoxiPlayGames and serious.
+
+To build the app yourself, run `make app` with the Xcode command line tools installed.
 
 ## What does it do? (Nerd stuff)
 
