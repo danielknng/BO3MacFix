@@ -7,7 +7,7 @@ protections from T7Patch and an app which starts the game with the library.
 
 - `source/`: the library. `bo3macfix.c` installs the hooks and is where to start reading. `t7patch.c` decides which
   packets and messages are dropped and has no game or Steam dependencies. `steam.c` wraps the Steam API.
-- `tests/`: table tests for `t7patch.c`, run with `make test`.
+- `tests/`: tests for `t7patch.c` and `steam.c`, run with `make test`.
 - `app/`: the launcher app, one file.
 - `installer/`, `launcher/`: the original BO3MacFix way to load the library on every start from Steam.
 - `c2mpatch/`, `scripts/`, `lib/`: the map tool patch, game scripts and Dobby.
